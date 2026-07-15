@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import {hash, compare} from "bcrypt";
 import User from "../models/User.js";
 import jwt, { SignOptions } from "jsonwebtoken";
+import { COOKIE_NAME } from "../utils/constants.js";
 
 export const createToken = (id:string, email:string, expiresIn:SignOptions["expiresIn"]) => {
     const payload = {id, email};
@@ -32,9 +33,31 @@ export const UserSignup = async (
     try{
         // all signup
         const { name, email, password } = req.body;
+        const existingUser = await User.findOne({email});
+        if(existingUser)return res.status(401).send("user already registered");
         const hashedPassword = await hash(password, 10);
         const users = new User({name,email,password: hashedPassword});
         await users.save();
+
+        // create token and store cookie
+         res.clearCookie(COOKIE_NAME,{
+         httpOnly:true,
+         domain:"localhost",
+         signed:true,
+         path:"/",
+            
+    });
+
+        const token = createToken(user._id.toString(), user.email,"7d");
+        const expires = new Date();
+        expires.setDate(expires.getDate() + 7);
+        res.cookie(COOKIE_NAME, token, {
+            path: "/",
+            domain: "localhost",
+            expires,
+            httpOnly: true,
+            signed: true,
+        });
         return res.status(201).json({message:"OK",id:users._id.toString()});
         }catch(error){
         console.log(error);
@@ -59,12 +82,18 @@ export const UserSignup = async (
             return res.status(403).send("Incorrect Password");
         }
 
-    res.clearCookie("")
+    res.clearCookie(COOKIE_NAME,{
+         httpOnly:true,
+         domain:"localhost",
+         signed:true,
+         path:"/",
+            
+    });
 
         const token = createToken(user._id.toString(), user.email,"7d");
         const expires = new Date();
         expires.setDate(expires.getDate() + 7);
-        res.cookie("auth_token", token, {
+        res.cookie(COOKIE_NAME, token, {
             path: "/",
             domain: "localhost",
             expires,

@@ -3,3 +3,9 @@ package-lock.json
 package.json
 readme.md
 backend/.env
+tsconfig.app.json
+tsconfig.json
+tsconfig.node.json
+vite.config.ts
+.oxlintrc.json
+

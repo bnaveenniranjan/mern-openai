@@ -1,6 +1,7 @@
 import { hash, compare } from "bcrypt";
 import User from "../models/User.js";
 import jwt from "jsonwebtoken";
+import { COOKIE_NAME } from "../utils/constants.js";
 export const createToken = (id, email, expiresIn) => {
     const payload = { id, email };
     const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn });
@@ -21,9 +22,29 @@ export const UserSignup = async (req, res, next) => {
     try {
         // all signup
         const { name, email, password } = req.body;
+        const existingUser = await User.findOne({ email });
+        if (existingUser)
+            return res.status(401).send("user already registered");
         const hashedPassword = await hash(password, 10);
         const users = new User({ name, email, password: hashedPassword });
         await users.save();
+        // create token and store cookie
+        res.clearCookie(COOKIE_NAME, {
+            httpOnly: true,
+            domain: "localhost",
+            signed: true,
+            path: "/",
+        });
+        const token = createToken(user._id.toString(), user.email, "7d");
+        const expires = new Date();
+        expires.setDate(expires.getDate() + 7);
+        res.cookie(COOKIE_NAME, token, {
+            path: "/",
+            domain: "localhost",
+            expires,
+            httpOnly: true,
+            signed: true,
+        });
         return res.status(201).json({ message: "OK", id: users._id.toString() });
     }
     catch (error) {
@@ -43,11 +64,16 @@ export const UserLogin = async (req, res, next) => {
         if (!isPasswordCorrect) {
             return res.status(403).send("Incorrect Password");
         }
-        res.clearCookie("");
+        res.clearCookie(COOKIE_NAME, {
+            httpOnly: true,
+            domain: "localhost",
+            signed: true,
+            path: "/",
+        });
         const token = createToken(user._id.toString(), user.email, "7d");
         const expires = new Date();
         expires.setDate(expires.getDate() + 7);
-        res.cookie("auth_token", token, {
+        res.cookie(COOKIE_NAME, token, {
             path: "/",
             domain: "localhost",
             expires,
